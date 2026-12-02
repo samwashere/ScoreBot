@@ -7,6 +7,7 @@ const { ScoreBot } = require('./bot');
 const adapter = new BotFrameworkAdapter({
   appId: process.env.MicrosoftAppId,
   appPassword: process.env.MicrosoftAppPassword,
+  channelAuthTenant: process.env.MicrosoftAppTenantId,
 });
 
 adapter.onTurnError = async (context, error) => {
