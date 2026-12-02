@@ -1,5 +1,9 @@
 require('dotenv').config();
 
+if (!globalThis.crypto) {
+  globalThis.crypto = require('crypto').webcrypto;
+}
+
 const restify = require('restify');
 const { BotFrameworkAdapter } = require('botbuilder');
 const { ScoreBot } = require('./bot');
