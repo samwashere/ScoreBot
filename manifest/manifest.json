@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.25",
+  "version": "1.0.0",
+  "id": "ee24b0fe-8c8d-4be1-9a39-e6e84c1facea",
+  "supportsChannelFeatures": "tier1",
+  "developer": {
+    "name": "ScoreBot",
+    "websiteUrl": "https://neat-dryers-smile.loca.lt",
+    "privacyUrl": "https://neat-dryers-smile.loca.lt/privacy",
+    "termsOfUseUrl": "https://neat-dryers-smile.loca.lt/terms"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "ScoreBot",
+    "full": "Arcade Score Tracker"
+  },
+  "description": {
+    "short": "Tracks 8-minute arcade session scores",
+    "full": "Collects and ranks player scores during an 8-minute arcade session in Teams meetings."
+  },
+  "accentColor": "#3ddc97",
+  "bots": [
+    {
+      "botId": "ee24b0fe-8c8d-4be1-9a39-e6e84c1facea",
+      "scopes": ["team", "groupChat"],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": ["team", "groupChat"],
+          "commands": [
+            { "title": "start", "description": "Begin an 8-minute scoring session" },
+            { "title": "stop",  "description": "End session and show final results" },
+            { "title": "scores","description": "Show current standings mid-session" },
+            { "title": "help",  "description": "Show all commands" }
+          ]
+        }
+      ]
+    }
+  ],
+  "validDomains": ["neat-dryers-smile.loca.lt"]
+}

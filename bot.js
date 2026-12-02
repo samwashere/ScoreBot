@@ -1,0 +1,235 @@
+// Core bot logic – score tracking for the 8-minute arcade session
+const { ActivityHandler, MessageFactory, TurnContext } = require('botbuilder');
+
+const DURATION_MS = 8 * 60 * 1000;
+
+// Extract in-game name + per-game scores from a pasted score card.
+// Expected format (from the game's scorecard):
+//   USERNAME
+//   5,569 points DEADLINE DRIVE
+//   1,190 points NOTIFICATION INVADERS
+//   100 points ICON JIGSAW
+//   <ASCII art / flavour text ignored>
+function parseScorePaste(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+
+  const scores = {};
+  for (const line of lines.slice(1)) {
+    const m = line.match(/^([\d,]+)\s+points?\s+(.+)$/i);
+    if (m) {
+      const pts = parseInt(m[1].replace(/,/g, ''), 10);
+      const game = m[2].trim().toUpperCase();
+      scores[game] = (scores[game] || 0) + pts;
+    }
+  }
+
+  if (Object.keys(scores).length === 0) return null;
+  return { inGameName: lines[0], scores };
+}
+
+function fmt(n) {
+  return n.toLocaleString('en');
+}
+
+// Show "InGameName (Teams Display Name)" only when names differ.
+// This is what disambiguates two people who both set their in-game name to e.g. "SAP".
+function displayName(player) {
+  if (player.inGameName && player.inGameName !== player.teamsName) {
+    return `${player.inGameName} (${player.teamsName})`;
+  }
+  return player.teamsName;
+}
+
+class ScoreBot extends ActivityHandler {
+  constructor(adapter) {
+    super();
+    this.adapter = adapter;
+    // One session per bot instance (single meeting at a time).
+    // For multi-meeting support, key sessions by conversationId.
+    this.session = null;
+
+    this.onMessage(async (context, next) => {
+      // Strip @BotName mention tags that Teams injects
+      const text = (context.activity.text || '')
+        .replace(/<at>[^<]*<\/at>/gi, '')
+        .trim();
+      const lower = text.toLowerCase();
+
+      if (lower === 'start') {
+        await this.handleStart(context);
+      } else if (lower === 'stop') {
+        await this.handleStop(context);
+      } else if (lower === 'scores' || lower === 'score') {
+        await this.handleScoreCheck(context);
+      } else if (lower === 'help') {
+        await this.handleHelp(context);
+      } else if (this.session?.active) {
+        // Any other message during a live session: try to parse as a score paste
+        await this.tryParsePaste(context, text);
+      }
+
+      await next();
+    });
+  }
+
+  // ── Commands ────────────────────────────────────────────────────────────────
+
+  async handleStart(context) {
+    if (this.session?.active) {
+      await context.sendActivity('⚠️ A session is already running. Use `stop` to end it early.');
+      return;
+    }
+
+    const convRef = TurnContext.getConversationReference(context.activity);
+    this.session = {
+      active: true,
+      convRef,
+      players: new Map(), // keyed by stable Teams user ID
+      timerHandle: setTimeout(() => this.endSession(), DURATION_MS),
+    };
+
+    await context.sendActivity(MessageFactory.text(
+      '🎮 **I am ready!**\n\n' +
+      'Paste your score cards now. You have **8 minutes**.\n\n' +
+      '• `scores` — see current standings\n' +
+      '• `stop` — end the session early'
+    ));
+  }
+
+  async handleStop(context) {
+    if (!this.session?.active) {
+      await context.sendActivity('No active session.');
+      return;
+    }
+    clearTimeout(this.session.timerHandle);
+    await this.postResults(context, false);
+    this.session = null;
+  }
+
+  async handleScoreCheck(context) {
+    if (!this.session?.active) {
+      await context.sendActivity('No active session. Use `start` to begin.');
+      return;
+    }
+    if (this.session.players.size === 0) {
+      await context.sendActivity('No scores recorded yet.');
+      return;
+    }
+    await this.postResults(context, true);
+  }
+
+  async handleHelp(context) {
+    await context.sendActivity(MessageFactory.text(
+      '**ScoreBot commands**\n\n' +
+      '• `start` — begin an 8-minute scoring session\n' +
+      '• `stop` — end the session and show final results\n' +
+      '• `scores` — show current standings mid-session\n\n' +
+      'During a session, paste your score card from the game — the bot will parse it automatically.'
+    ));
+  }
+
+  // ── Score paste handler ───────────────────────────────────────────────────
+
+  async tryParsePaste(context, text) {
+    const parsed = parseScorePaste(text);
+    if (!parsed) return; // not a score paste, ignore silently
+
+    // aadObjectId is the Azure AD object ID — stable and unique per org.
+    // Falls back to the bot-scoped from.id which is still unique per user.
+    const userId = context.activity.from.aadObjectId || context.activity.from.id;
+    const teamsName = context.activity.from.name || 'Unknown';
+
+    if (!this.session.players.has(userId)) {
+      this.session.players.set(userId, {
+        teamsName,
+        inGameName: parsed.inGameName,
+        games: {},
+        total: 0,
+      });
+    }
+
+    const player = this.session.players.get(userId);
+    player.teamsName = teamsName; // keep display name current
+
+    // Accumulate: each paste's scores are added to running totals
+    for (const [game, pts] of Object.entries(parsed.scores)) {
+      player.games[game] = (player.games[game] || 0) + pts;
+      player.total += pts;
+    }
+
+    const breakdown = Object.entries(parsed.scores)
+      .map(([g, p]) => `${fmt(p)} pts — ${g}`)
+      .join(' · ');
+
+    await context.sendActivity(`✅ **${teamsName}**: ${breakdown}`);
+  }
+
+  // ── Timer expiry (proactive message) ─────────────────────────────────────
+
+  async endSession() {
+    if (!this.session) return;
+    this.session.active = false;
+
+    try {
+      await this.adapter.continueConversation(this.session.convRef, async (turnContext) => {
+        await this.postResults(turnContext, false);
+      });
+    } catch (err) {
+      console.error('[ScoreBot] endSession error:', err);
+    }
+    this.session = null;
+  }
+
+  // ── Results formatter ────────────────────────────────────────────────────
+
+  async postResults(context, interim) {
+    const players = [...this.session.players.values()];
+    const title = interim ? 'CURRENT STANDINGS' : "TIME'S UP — FINAL RESULTS";
+
+    if (players.length === 0) {
+      await context.sendActivity(interim ? 'No scores yet.' : '⏰ Time\'s up! No scores were submitted.');
+      return;
+    }
+
+    // Collect all games seen across all players
+    const allGames = [...new Set(players.flatMap(p => Object.keys(p.games)))].sort();
+
+    // Per-game winner lines
+    const gameWinnerLines = allGames.map(game => {
+      const contenders = players
+        .filter(p => p.games[game] > 0)
+        .sort((a, b) => b.games[game] - a.games[game]);
+      if (!contenders.length) return null;
+      const w = contenders[0];
+      return `  🥇 ${game}\n     ${displayName(w).padEnd(30)} ${fmt(w.games[game]).padStart(8)} pts`;
+    }).filter(Boolean);
+
+    // Overall ranking by total
+    const ranked = [...players].sort((a, b) => b.total - a.total);
+    const rankLines = ranked.map((p, i) => {
+      const medal = ['🥇', '🥈', '🥉'][i] ?? `${i + 1}. `;
+      return `  ${medal}  ${displayName(p).padEnd(32)} ${fmt(p.total).padStart(9)} pts`;
+    });
+
+    // Build the code-block output the bot pastes into chat
+    const W = 46;
+    const pad = (s) => s.padEnd(W).slice(0, W);
+
+    let out = '```\n';
+    out += `╔${'═'.repeat(W + 2)}╗\n`;
+    out += `║ ${pad(title)} ║\n`;
+    out += `╚${'═'.repeat(W + 2)}╝\n\n`;
+
+    out += `── GAME WINNERS ${'─'.repeat(W - 14)}\n\n`;
+    out += gameWinnerLines.join('\n\n') + '\n\n';
+
+    out += `── OVERALL RANKING ${'─'.repeat(W - 18)}\n\n`;
+    out += rankLines.join('\n') + '\n';
+    out += '```';
+
+    await context.sendActivity(MessageFactory.text(out));
+  }
+}
+
+module.exports = { ScoreBot };
