@@ -37,7 +37,7 @@ function parseScorePaste(text) {
   // Fallback: Teams strips newlines, leaving everything on one line.
   // e.g. "SAM2,755 points DEADLINE DRIVE2,147 points ICON JIGSAW370 points NOTIFICATION INVADERS   ___..."
   if (Object.keys(scores).length === 0) {
-    const re = /([\d,]+)\s+points\s+([A-Z][A-Z ]+?)(?=[\d,]+\s+points|\s{2,}|$)/gi;
+    const re = /([\d,]+)\s+points?\s+([A-Z][A-Z ]+?)(?=[\d,]+\s+points?|\s{2,}|$)/gi;
     let m, firstIdx = -1;
     while ((m = re.exec(text)) !== null) {
       if (firstIdx < 0) firstIdx = m.index;
