@@ -121,15 +121,19 @@ class ScoreBot extends ActivityHandler {
     this.session = {
       active: true,
       convRef,
-      players: new Map(), // keyed by stable Teams user ID
+      players: new Map(),
+      startTime: Date.now(),
       timerHandle: setTimeout(() => this.endSession(), DURATION_MS),
+      intervalHandle: setInterval(() => this.postTimeLeft(), 30000),
     };
 
     await context.sendActivity(MessageFactory.text(
-      '🎮 **I am ready!**\n\n' +
-      'Paste your score cards now. You have **8 minutes**.\n\n' +
-      '• `scores` — see current standings\n' +
-      '• `stop` — end the session early'
+      'Hello Everyone, lets have some fun! 🎮\n\n' +
+      '1. Open the games and play: https://samwashere.github.io/Game/\n' +
+      '2. Get your score card.\n' +
+      '3. Paste to this chat with @ScoreBot mention so I can count them.\n\n' +
+      'You have **8 minutes** to play starting now.\n\n' +
+      '**HAVE FUN** 😄'
     ));
   }
 
@@ -139,6 +143,7 @@ class ScoreBot extends ActivityHandler {
       return;
     }
     clearTimeout(this.session.timerHandle);
+    clearInterval(this.session.intervalHandle);
     await this.postResults(context, false);
     this.session = null;
   }
@@ -198,11 +203,35 @@ class ScoreBot extends ActivityHandler {
       player.total += pts;
     }
 
+    console.log(`[score recorded] ${teamsName} (${parsed.inGameName}):`, parsed.scores);
+
     const breakdown = Object.entries(parsed.scores)
       .map(([g, p]) => `${fmt(p)} pts — ${g}`)
       .join(' · ');
-
     await context.sendActivity(`✅ **${teamsName}**: ${breakdown}`);
+  }
+
+  // ── Periodic time-left announcement ──────────────────────────────────────
+
+  async postTimeLeft() {
+    if (!this.session?.active) return;
+    const remaining = DURATION_MS - (Date.now() - this.session.startTime);
+    if (remaining <= 0) return;
+
+    const totalSecs = Math.ceil(remaining / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    const label = mins > 0
+      ? `${mins}m ${secs > 0 ? secs + 's' : ''}`.trim()
+      : `${secs}s`;
+
+    try {
+      await this.adapter.continueConversation(this.session.convRef, async (ctx) => {
+        await ctx.sendActivity(`⏱️ **${label} left**`);
+      });
+    } catch (err) {
+      console.error('[ScoreBot] postTimeLeft error:', err);
+    }
   }
 
   // ── Timer expiry (proactive message) ─────────────────────────────────────
@@ -210,6 +239,7 @@ class ScoreBot extends ActivityHandler {
   async endSession() {
     if (!this.session) return;
     this.session.active = false;
+    clearInterval(this.session.intervalHandle);
 
     try {
       await this.adapter.continueConversation(this.session.convRef, async (turnContext) => {
