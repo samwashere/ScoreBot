@@ -59,6 +59,7 @@ class ScoreBot extends ActivityHandler {
       // Strip @BotName mention tags and any other HTML Teams may inject
       const text = (context.activity.text || '')
         .replace(/<at>[^<]*<\/at>/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
         .replace(/<[^>]+>/g, '')
         .trim();
       console.log('[onMessage] text:', JSON.stringify(text.slice(0, 300)));
