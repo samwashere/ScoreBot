@@ -6,9 +6,9 @@
   "supportsChannelFeatures": "tier1",
   "developer": {
     "name": "ScoreBot",
-    "websiteUrl": "https://neat-dryers-smile.loca.lt",
-    "privacyUrl": "https://neat-dryers-smile.loca.lt/privacy",
-    "termsOfUseUrl": "https://neat-dryers-smile.loca.lt/terms"
+    "websiteUrl": "https://scorebot-production-9a37da19.up.railway.app",
+    "privacyUrl": "https://scorebot-production-9a37da19.up.railway.app/privacy",
+    "termsOfUseUrl": "https://scorebot-production-9a37da19.up.railway.app/terms"
   },
   "icons": {
     "color": "color.png",
@@ -42,5 +42,5 @@
       ]
     }
   ],
-  "validDomains": ["neat-dryers-smile.loca.lt"]
+  "validDomains": ["scorebot-production-9a37da19.up.railway.app"]
 }
