@@ -11,27 +11,45 @@ const DURATION_MS = 8 * 60 * 1000;
 //   100 points ICON JIGSAW
 //   <ASCII art / flavour text ignored>
 function parseScorePaste(text) {
-  // Strip code block markers (``` fences Teams may include)
   text = text.replace(/```[a-z]*/gi, '').trim();
 
-  const lines = text.split('\n')
-    .map(l => l.trim())
-    .map(l => l.replace(/^\d{1,3}\s{2,}/, ''))  // strip "1  " style line-number prefixes
-    .filter(Boolean);
-  if (lines.length < 2) return null;
-
   const scores = {};
-  for (const line of lines.slice(1)) {
-    const m = line.match(/^([\d,]+)\s+points?\s+(.+)$/i);
-    if (m) {
-      const pts = parseInt(m[1].replace(/,/g, ''), 10);
-      const game = m[2].trim().toUpperCase();
-      scores[game] = (scores[game] || 0) + pts;
+  let inGameName = null;
+
+  // Normal path: newlines preserved
+  const lines = text.split(/\r?\n/)
+    .map(l => l.trim())
+    .map(l => l.replace(/^\d{1,3}\s{2,}/, ''))
+    .filter(Boolean);
+
+  if (lines.length >= 2) {
+    inGameName = lines[0];
+    for (const line of lines.slice(1)) {
+      const m = line.match(/^([\d,]+)\s+points?\s+(.+)$/i);
+      if (m) {
+        const pts = parseInt(m[1].replace(/,/g, ''), 10);
+        const game = m[2].trim().toUpperCase();
+        scores[game] = (scores[game] || 0) + pts;
+      }
     }
   }
 
+  // Fallback: Teams strips newlines, leaving everything on one line.
+  // e.g. "SAM2,755 points DEADLINE DRIVE2,147 points ICON JIGSAW370 points NOTIFICATION INVADERS   ___..."
+  if (Object.keys(scores).length === 0) {
+    const re = /([\d,]+)\s+points\s+([A-Z][A-Z ]+?)(?=[\d,]+\s+points|\s{2,}|$)/gi;
+    let m, firstIdx = -1;
+    while ((m = re.exec(text)) !== null) {
+      if (firstIdx < 0) firstIdx = m.index;
+      const pts = parseInt(m[1].replace(/,/g, ''), 10);
+      const game = m[2].trim().toUpperCase();
+      if (game) scores[game] = (scores[game] || 0) + pts;
+    }
+    inGameName = firstIdx > 0 ? text.slice(0, firstIdx).trim() : 'Unknown';
+  }
+
   if (Object.keys(scores).length === 0) return null;
-  return { inGameName: lines[0], scores };
+  return { inGameName: inGameName || 'Unknown', scores };
 }
 
 function fmt(n) {
