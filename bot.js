@@ -11,7 +11,13 @@ const DURATION_MS = 8 * 60 * 1000;
 //   100 points ICON JIGSAW
 //   <ASCII art / flavour text ignored>
 function parseScorePaste(text) {
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  // Strip code block markers (``` fences Teams may include)
+  text = text.replace(/```[a-z]*/gi, '').trim();
+
+  const lines = text.split('\n')
+    .map(l => l.trim())
+    .map(l => l.replace(/^\d{1,3}\s{2,}/, ''))  // strip "1  " style line-number prefixes
+    .filter(Boolean);
   if (lines.length < 2) return null;
 
   const scores = {};
@@ -132,8 +138,12 @@ class ScoreBot extends ActivityHandler {
   // ── Score paste handler ───────────────────────────────────────────────────
 
   async tryParsePaste(context, text) {
+    console.log('[tryParsePaste] raw text:', JSON.stringify(text.slice(0, 200)));
     const parsed = parseScorePaste(text);
-    if (!parsed) return; // not a score paste, ignore silently
+    if (!parsed) {
+      console.log('[tryParsePaste] parse returned null');
+      return;
+    }
 
     // aadObjectId is the Azure AD object ID — stable and unique per org.
     // Falls back to the bot-scoped from.id which is still unique per user.
