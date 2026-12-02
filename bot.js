@@ -56,10 +56,12 @@ class ScoreBot extends ActivityHandler {
     this.session = null;
 
     this.onMessage(async (context, next) => {
-      // Strip @BotName mention tags that Teams injects
+      // Strip @BotName mention tags and any other HTML Teams may inject
       const text = (context.activity.text || '')
         .replace(/<at>[^<]*<\/at>/gi, '')
+        .replace(/<[^>]+>/g, '')
         .trim();
+      console.log('[onMessage] text:', JSON.stringify(text.slice(0, 300)));
       const lower = text.toLowerCase();
 
       if (lower === 'start') {
