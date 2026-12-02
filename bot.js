@@ -130,7 +130,7 @@ class ScoreBot extends ActivityHandler {
     await context.sendActivity(MessageFactory.text(
       'Hello Everyone, lets have some fun! 🎮\n\n' +
       '1. Open the games and play: https://samwashere.github.io/Game/\n' +
-      '2. Get your score card.\n' +
+      '2. Grab your score.\n' +
       '3. Paste to this chat with @ScoreBot mention so I can count them.\n\n' +
       'You have **8 minutes** to play starting now.\n\n' +
       '**HAVE FUN** 😄'
