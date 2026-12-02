@@ -42,5 +42,19 @@
       ]
     }
   ],
-  "validDomains": ["scorebot-production-9a37da19.up.railway.app"]
+  "validDomains": ["scorebot-production-9a37da19.up.railway.app"],
+  "webApplicationInfo": {
+    "id": "ee24b0fe-8c8d-4be1-9a39-e6e84c1facea",
+    "resource": "https://RscBasedStoreApp"
+  },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "ChatMessage.Read.Chat",
+          "type": "Application"
+        }
+      ]
+    }
+  }
 }
